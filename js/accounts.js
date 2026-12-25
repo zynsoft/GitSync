@@ -42,10 +42,12 @@ const AccountsUI = (() => {
         ${avatarHtml(account)}
         <span class="account-login">@${account.login}</span>
         ${isActive ? '<span class="account-badge">ACTIVE</span>' : '<button class="btn-link small" data-action="switch">Switch</button>'}
+        <button class="btn-link small" data-action="copy" aria-label="Copy token for @${account.login}">Copy token</button>
         <button class="btn-link small account-remove-btn" data-action="remove">Remove</button>
       `;
       const switchBtn = row.querySelector('[data-action="switch"]');
       if (switchBtn) switchBtn.addEventListener('click', () => handleSwitch(account.login));
+      row.querySelector('[data-action="copy"]').addEventListener('click', () => handleCopy(account));
       row.querySelector('[data-action="remove"]').addEventListener('click', () => handleRemove(account.login));
       container.appendChild(row);
     }
@@ -54,6 +56,31 @@ const AccountsUI = (() => {
   function handleSwitch(login) {
     Auth.setActiveAccount(login);
     window.location.reload();
+  }
+
+  async function handleCopy(account) {
+    try {
+      await copyText(account.token);
+      UI.toast(`Token for @${account.login} copied`);
+    } catch (e) {
+      UI.toast('Could not copy the token. Allow clipboard access and try again.');
+    }
+  }
+
+  async function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      try { return await navigator.clipboard.writeText(text); } catch (e) { /* try the fallback */ }
+    }
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    if (!ok) throw new Error('copy failed');
   }
 
   async function handleRemove(login) {

@@ -934,7 +934,7 @@ html[data-theme="light"] .chip.active{color:#3346c9;}
 
 /* ---------- Account switcher ---------- */
 .account-row{
-  display:flex; align-items:center; gap:10px;
+  display:flex; flex-wrap:wrap; align-items:center; gap:10px;
   padding:11px 0; border-bottom:1px solid var(--border);
 }
 .account-row:last-of-type{border-bottom:none;}
@@ -946,7 +946,7 @@ html[data-theme="light"] .chip.active{color:#3346c9;}
   display:flex; align-items:center; justify-content:center;
   background:var(--accent-dim); color:var(--accent); font-weight:700; font-size:13px;
 }
-.account-login{flex:1; font-size:14px; font-weight:600; overflow-wrap:anywhere;}
+.account-login{flex:1; min-width:110px; font-size:14px; font-weight:600; overflow-wrap:anywhere;}
 .account-badge{
   font-size:10.5px; font-weight:700; padding:2px 9px; border-radius:999px;
   background:var(--green-soft); color:var(--green);
