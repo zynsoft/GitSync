@@ -1596,3 +1596,17 @@ body.manage-mode.repos-page .repos-header{display:none;}
 @media (min-width:1500px){
   #view-settings.active{grid-template-columns:repeat(3, 1fr);}
 }
+
+/* ---- Multi-select delete (repos.html) ---- */
+.bulk-bar{display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:10px 0;}
+.bulk-tools{display:flex; align-items:center; flex-wrap:wrap; gap:8px; flex:1;}
+.bulk-bar .btn{padding:8px 11px; font-size:13px; white-space:nowrap;}
+#bulk-count{font-size:13px; white-space:nowrap;}
+.bulk-tools .btn-danger{margin-left:auto;}
+.file-row.selectable{cursor:pointer;}
+.file-row.selected{border-color:var(--red); box-shadow:0 0 0 1px var(--red);}
+.file-row.locked{opacity:.5; cursor:not-allowed;}
+.selectable .repo-row-actions, .selectable .publish-row, .selectable .private-note{display:none;}
+.bulk-check{width:18px; height:18px; flex-shrink:0; margin-right:8px; accent-color:var(--red);}
+.selectable .file-path{flex:1;}
+.bulk-list{max-height:30vh; overflow-y:auto; padding-left:20px; margin:10px 0; word-break:break-all;}

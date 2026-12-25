@@ -17,6 +17,8 @@
 (() => {
   const state = {
     repos: [],
+    selecting: false,     // multi-select mode (repos.html only)
+    selected: new Set(),  // full names picked for bulk delete
     browsing: null // { owner, repoName, branch, treeMap: Map<path,{sha,size}> }
   };
 
@@ -117,6 +119,7 @@
 
     if (!repos.length) {
       container.innerHTML = '<div class="hint" style="padding:10px 0">No repositories found.</div>';
+      updateBulkBar();
       return;
     }
 
@@ -153,8 +156,10 @@
       row.querySelector('[data-action="browse"]').addEventListener('click', () => browseRepo(repo.full_name));
       const publishBtn = row.querySelector('[data-action="publish"]');
       if (publishBtn) publishBtn.addEventListener('click', () => handlePublishRepoRow(repo, publishBtn, resultRow));
+      if (state.selecting) makeSelectable(row, repo);
       container.appendChild(row);
     }
+    updateBulkBar();
     refreshPagesQueue(queue);
   }
 
@@ -965,6 +970,137 @@
     document.getElementById('delete-repo-modal-close').onclick = close;
   }
 
+  // ---------------- Bulk delete (repos.html) ----------------
+
+  // Only repo admins can delete. Treat missing permission data as allowed
+  // and let GitHub have the final say.
+  const canDelete = repo => !repo.permissions || !!repo.permissions.admin;
+
+  function visibleDeletable() {
+    const q = document.getElementById('custom-repo-search').value.toLowerCase();
+    return state.repos.filter(r => r.full_name.toLowerCase().includes(q) && canDelete(r));
+  }
+
+  function makeSelectable(row, repo) {
+    const allowed = canDelete(repo);
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.className = 'bulk-check';
+    box.disabled = !allowed;
+    box.checked = state.selected.has(repo.full_name);
+    box.setAttribute('aria-label', `Select ${repo.full_name}`);
+    if (!allowed) box.title = 'You need admin access to delete this repository';
+    row.classList.add('selectable');
+    row.classList.toggle('selected', box.checked);
+    row.classList.toggle('locked', !allowed);
+    row.querySelector('.file-row-top').prepend(box);
+    row.addEventListener('click', (e) => {
+      if (!allowed) return;
+      if (e.target !== box) box.checked = !box.checked;
+      box.checked ? state.selected.add(repo.full_name) : state.selected.delete(repo.full_name);
+      row.classList.toggle('selected', box.checked);
+      updateBulkBar();
+    });
+  }
+
+  function updateBulkBar() {
+    const toggle = document.getElementById('bulk-toggle');
+    if (!toggle) return; // not on repos.html
+    const n = state.selected.size;
+    const visible = visibleDeletable();
+    toggle.textContent = state.selecting ? 'Cancel' : 'Select';
+    document.getElementById('bulk-tools').classList.toggle('hidden', !state.selecting);
+    document.getElementById('bulk-count').textContent = `${n} selected`;
+    document.getElementById('bulk-select-all').textContent =
+      visible.length && visible.every(r => state.selected.has(r.full_name)) ? 'Deselect all' : 'Select all';
+    const del = document.getElementById('bulk-delete');
+    del.disabled = !n;
+    del.textContent = n ? `Delete (${n})` : 'Delete selected';
+  }
+
+  function initBulkDelete() {
+    const toggle = document.getElementById('bulk-toggle');
+    if (!toggle) return;
+    toggle.addEventListener('click', () => {
+      state.selecting = !state.selecting;
+      state.selected.clear();
+      renderRepoList();
+    });
+    document.getElementById('bulk-select-all').addEventListener('click', () => {
+      const visible = visibleDeletable();
+      const all = visible.every(r => state.selected.has(r.full_name));
+      visible.forEach(r => all ? state.selected.delete(r.full_name) : state.selected.add(r.full_name));
+      renderRepoList();
+    });
+    document.getElementById('bulk-delete').addEventListener('click', openBulkDeleteModal);
+  }
+
+  function openBulkDeleteModal() {
+    const $ = id => document.getElementById(id);
+    const names = [...state.selected];
+    if (!names.length) return;
+    const modal = $('bulk-delete-modal');
+    const input = $('bulk-confirm-input');
+    const confirmBtn = $('bulk-confirm-btn');
+    const cancelBtn = $('bulk-cancel-btn');
+    const closeBtn = $('bulk-modal-close');
+    const phrase = `delete ${names.length}`;
+
+    $('bulk-modal-list').innerHTML = names.map(n => `<li>${UI.escapeHtml(n)}</li>`).join('');
+    $('bulk-phrase').textContent = phrase;
+    $('bulk-status').textContent = '';
+    input.value = '';
+    input.disabled = false;
+    confirmBtn.disabled = true;
+    confirmBtn.textContent = `Delete ${names.length}`;
+    cancelBtn.disabled = closeBtn.disabled = false;
+    modal.classList.remove('hidden');
+    input.focus();
+
+    input.oninput = () => { confirmBtn.disabled = input.value.trim().toLowerCase() !== phrase; };
+    cancelBtn.onclick = closeBtn.onclick = () => modal.classList.add('hidden');
+
+    confirmBtn.onclick = async () => {
+      confirmBtn.disabled = cancelBtn.disabled = closeBtn.disabled = input.disabled = true;
+      confirmBtn.textContent = 'Deleting…';
+      let deleted = 0;
+      let failure = null;
+
+      // One at a time: GitHub throttles bursts of write requests.
+      for (let i = 0; i < names.length; i++) {
+        const full = names[i];
+        $('bulk-status').textContent = `Deleting ${i + 1} of ${names.length}: ${full}`;
+        const { owner, repo } = splitFullName(full);
+        try {
+          await GitHub.deleteRepo(owner, repo);
+          deleted++;
+          state.selected.delete(full);
+          state.repos = state.repos.filter(r => r.full_name !== full);
+          const cache = pcGet(); delete cache[full];
+          try { localStorage.setItem(PC_KEY, JSON.stringify(cache)); } catch (e) { /* ignore */ }
+        } catch (e) {
+          failure = e;
+          // These would fail for every remaining repo too, so stop here.
+          if (['auth', 'rate_limit', 'network'].includes(e.kind)) break;
+        }
+      }
+
+      modal.classList.add('hidden');
+      // Anything not deleted stays selected so it can be retried.
+      if (!state.selected.size) state.selecting = false;
+      renderRepoList();
+
+      if (!failure) {
+        UI.toast(`${deleted} ${deleted === 1 ? 'repository' : 'repositories'} deleted.`);
+      } else {
+        const reason = failure.kind === 'permission'
+          ? 'Permission denied. Your token needs the "delete_repo" scope (or "Administration: write" if fine-grained).'
+          : friendlyError(failure);
+        UI.toast(`${deleted} deleted, ${names.length - deleted} not deleted. ${reason}`, 8000);
+      }
+    };
+  }
+
   // ---------------- Wiring ----------------
 
   function initDropzone() {
@@ -993,6 +1129,7 @@
   function init() {
     boot();
     initDropzone();
+    initBulkDelete();
 
     initCreateOptions();
     const createBtn = document.getElementById('create-repo-btn');

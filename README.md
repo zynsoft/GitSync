@@ -60,7 +60,7 @@ Access Token (PAT)**.
    the login screen, which opens a pre-filled token page).
 2. Click **Generate new token (classic)**, give it a name like `GitSync`
    and an expiration you're comfortable with.
-3. Check the **repo** scope only — nothing else is needed.
+3. Check the **repo** scope. To delete repositories, also check **delete_repo**.
 4. Generate it, copy it, and paste it into GitSync's login screen.
 
 **Switching between multiple GitHub accounts:** GitSync supports saving more

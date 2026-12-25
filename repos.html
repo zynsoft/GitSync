@@ -88,6 +88,14 @@
       </div>
 
       <input type="text" id="custom-repo-search" class="repos-search" placeholder="Search repositories…" autocomplete="off">
+      <div class="bulk-bar">
+        <button id="bulk-toggle" class="btn btn-secondary">Select</button>
+        <div id="bulk-tools" class="bulk-tools hidden">
+          <span id="bulk-count">0 selected</span>
+          <button id="bulk-select-all" class="btn-link small">Select all</button>
+          <button id="bulk-delete" class="btn btn-danger" disabled>Delete selected</button>
+        </div>
+      </div>
       <div id="custom-repo-list" class="file-list repo-grid"></div>
 
       <div class="hidden" id="repo-browser-card">
@@ -168,6 +176,27 @@
     <div class="modal-actions">
       <button id="delete-repo-cancel-btn" class="btn btn-secondary">Cancel</button>
       <button id="delete-repo-confirm-btn" class="btn btn-danger" disabled>Delete Repository</button>
+    </div>
+  </div>
+</div>
+
+<!-- Bulk delete modal: lists every repo and requires a typed phrase -->
+<div id="bulk-delete-modal" class="modal hidden">
+  <div class="modal-sheet small-sheet">
+    <div class="modal-header">
+      <span>Delete Repositories</span>
+      <button id="bulk-modal-close" class="icon-btn">✕</button>
+    </div>
+    <div class="modal-body" style="padding:0 16px 16px">
+      <p>These repositories and everything in them will be permanently deleted. This <strong>cannot be undone</strong>.</p>
+      <ul id="bulk-modal-list" class="bulk-list"></ul>
+      <label class="field-label" for="bulk-confirm-input">Type <strong id="bulk-phrase"></strong> to confirm</label>
+      <input type="text" id="bulk-confirm-input" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <p id="bulk-status" class="hint"></p>
+    </div>
+    <div class="modal-actions">
+      <button id="bulk-cancel-btn" class="btn btn-secondary">Cancel</button>
+      <button id="bulk-confirm-btn" class="btn btn-danger" disabled>Delete</button>
     </div>
   </div>
 </div>
